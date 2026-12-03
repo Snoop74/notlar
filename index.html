@@ -117,6 +117,7 @@
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
     padding: 9px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   .toast.show { opacity: 1; }
+  .toast.err { background: var(--danger); color: #fff; pointer-events: auto; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -186,15 +187,20 @@ const $ = (id) => document.getElementById(id);
 let cfg = loadJSON(CFG_KEY) || {};
 let notes = (loadJSON(CACHE_KEY) || []).map(withTags); // [{file, sha, title, date, body, tags}]
 let editing = null;                        // note being edited, or null
+let dateTouched = false;                   // user picked a date manually
+let saveAfterConnect = false;              // Kaydet was pressed before settings existed
 const filter = { tag: null, day: null };   // search text is read from the input
 
 /* ---------- helpers ---------- */
 function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
 
-function toast(msg) {
+function toast(msg, isErr) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+  t.classList.toggle("err", !!isErr);
+  clearTimeout(toast._t);
+  // errors stay until clicked, normal messages fade out
+  if (!isErr) toast._t = setTimeout(() => t.classList.remove("show"), 2200);
 }
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -467,6 +473,7 @@ function resetComposer() {
   editing = null;
   $("titleIn").value = ""; $("bodyIn").value = "";
   $("dateIn").value = toInputValue(new Date());
+  dateTouched = false;
   $("saveBtn").textContent = "Kaydet";
   $("cancelEditBtn").style.display = "none";
   document.body.classList.remove("show-details");
@@ -484,11 +491,11 @@ function startEdit(n) {
 }
 
 async function save() {
-  if (!configured()) { openSettings(); return; }
   const body = $("bodyIn").value.trim(), title = $("titleIn").value.trim();
-  if (!body && !title) { $("bodyIn").focus(); return; }
-  // In quick mode the date field is hidden, so always use "now" unless details are open.
-  const useInput = $("dateIn").value && (!isQuick() || document.body.classList.contains("show-details"));
+  if (!body && !title) { toast("Önce bir şey yaz ✍️"); $("bodyIn").focus(); return; }
+  if (!configured()) { saveAfterConnect = true; toast("Önce GitHub bilgilerini gir"); openSettings(); return; }
+  // Use "now" unless the user picked a date by hand (or is editing an existing note).
+  const useInput = $("dateIn").value && (editing || dateTouched);
   const picked = useInput ? new Date($("dateIn").value) : new Date();
   if (!editing) picked.setSeconds(new Date().getSeconds()); // keep file names unique
   const date = localISO(picked);
@@ -512,7 +519,7 @@ async function save() {
     resetComposer(); renderAll();
     if (isQuick()) $("bodyIn").focus();
   } catch (e) {
-    toast("Kaydedilemedi: " + e.message);
+    toast("Kaydedilemedi: " + e.message + " (kapatmak için tıkla)", true);
   } finally {
     $("saveBtn").disabled = false;
   }
@@ -526,7 +533,7 @@ async function removeNote(n) {
     saveJSON(CACHE_KEY, notes);
     if (editing && editing.file === n.file) resetComposer();
     renderAll(); toast("Silindi");
-  } catch (e) { toast("Silinemedi: " + e.message); }
+  } catch (e) { toast("Silinemedi: " + e.message + " (kapatmak için tıkla)", true); }
 }
 
 /* ---------- quick mode ---------- */
@@ -560,12 +567,15 @@ $("saveSettingsBtn").onclick = async () => {
   cfg = next; saveJSON(CFG_KEY, cfg);
   if (changedRepo) { notes = []; saveJSON(CACHE_KEY, notes); }
   closeSettings(); await refresh();
+  if (saveAfterConnect && configured()) { saveAfterConnect = false; save(); }
 };
 $("closeSettingsBtn").onclick = closeSettings;
 $("settingsModal").onclick = (e) => { if (e.target.id === "settingsModal") closeSettings(); };
 
 /* ---------- wiring ---------- */
 $("saveBtn").onclick = save;
+$("dateIn").addEventListener("input", () => { dateTouched = true; });
+$("toast").onclick = () => $("toast").classList.remove("show");
 $("cancelEditBtn").onclick = resetComposer;
 $("refreshBtn").onclick = refresh;
 $("settingsBtn").onclick = openSettings;
