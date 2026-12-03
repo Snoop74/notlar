@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notlar</title>
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16161a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #faf8f4; --card: #ffffff; --text: #22201c; --muted: #8a857c;
+    --line: #e8e3da; --accent: #c2541b; --accent-soft: #f6e6dc; --danger: #b3261e;
+    --h0: #ece7de; --h1: #f2c9ae; --h2: #e6996b; --h3: #d26d34; --h4: #a8430f;
+    --serif: "Iowan Old Style", "Charter", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a; --card: #1f1f24; --text: #ebe7df; --muted: #8f8a82;
+      --line: #2e2e35; --accent: #e8814a; --accent-soft: #3a2a20; --danger: #ef6b62;
+      --h0: #29292f; --h1: #5a3624; --h2: #8a4b2a; --h3: #c2642f; --h4: #f08a50;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 80px; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  header h1 { font-family: var(--serif); font-size: 28px; margin: 0; flex: 1; letter-spacing: -0.01em; }
+  .icon-btn { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 10px;
+    height: 38px; min-width: 38px; padding: 0 10px; font: inherit; font-size: 15px; cursor: pointer; }
+  .icon-btn:hover, .icon-btn.on { color: var(--text); border-color: var(--muted); }
+  .icon-btn.on { background: var(--accent-soft); }
+
+  /* composer */
+  .composer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 22px; }
+  .composer input, .composer textarea, .search, .modal input {
+    width: 100%; font: inherit; color: var(--text); background: transparent; border: none; outline: none;
+  }
+  .composer .title { font-family: var(--serif); font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+  .composer textarea { min-height: 90px; resize: vertical; font-size: 16px; }
+  .composer .bar { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .composer .bar input[type=datetime-local] { width: auto; color: var(--muted); font-size: 13px; }
+  .composer .bar .sp { flex: 1; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .link-btn { background: none; border: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+  .link-btn:hover { color: var(--text); }
+  .btn { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.ghost { background: none; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+
+  /* quick mode: just the text box */
+  body.quick .composer .title, body.quick .composer #dateIn { display: none; }
+  body.quick .composer textarea { min-height: 38vh; font-size: 18px; }
+  body.quick.show-details .composer .title, body.quick.show-details .composer #dateIn { display: block; }
+  body.quick.show-details .composer #dateIn { display: inline-block; }
+  #detailsBtn { display: none; }
+  body.quick #detailsBtn { display: inline; }
+
+  /* heatmap */
+  .heat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 18px; }
+  .heat-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+  .heat-top b { color: var(--text); font-size: 15px; }
+  .heat-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); gap: 3px; justify-content: end; }
+  .heat-grid i { width: 11px; height: 11px; border-radius: 2px; background: var(--h0); cursor: pointer; }
+  .heat-grid i.f { visibility: hidden; cursor: default; }
+  .heat-grid i[data-l="1"] { background: var(--h1); } .heat-grid i[data-l="2"] { background: var(--h2); }
+  .heat-grid i[data-l="3"] { background: var(--h3); } .heat-grid i[data-l="4"] { background: var(--h4); }
+  .heat-grid i.today { outline: 1.5px solid var(--muted); outline-offset: 1px; }
+  .heat-grid i.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+  .legend { display: flex; align-items: center; gap: 3px; justify-content: flex-end; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* filters */
+  .search { border: 1px solid var(--line) !important; border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; background: var(--card) !important; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip { background: var(--card); border: 1px solid var(--line); color: var(--muted); border-radius: 999px;
+    padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { color: var(--text); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip small { opacity: .7; margin-left: 3px; }
+  .active-filter { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
+  .active-filter.show { display: flex; }
+
+  .status { color: var(--muted); font-size: 14px; text-align: center; padding: 24px 0; }
+  .status.err { color: var(--danger); }
+
+  .month { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 26px 0 10px; }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+  article .meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  article .meta .sp { flex: 1; }
+  article .meta button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
+  article .meta button:hover { background: var(--accent-soft); color: var(--text); }
+  article h2 { font-family: var(--serif); font-size: 21px; margin: 6px 0 2px; }
+  article .tags { margin: 8px 0 0; }
+  article .chip { font-size: 12px; padding: 1px 8px; }
+  .body { font-family: var(--serif); font-size: 17px; overflow-wrap: anywhere; }
+  .body p { margin: .5em 0; }
+  .body img { max-width: 100%; }
+  .body pre { background: var(--bg); padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 14px; }
+  .body code { font-size: .9em; }
+  .body a { color: var(--accent); }
+  .body blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); border-radius: 16px; padding: 20px; width: 100%; max-width: 440px; }
+  .modal h3 { margin: 0 0 4px; font-family: var(--serif); }
+  .modal label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .modal input { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+  .modal .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .modal p { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 9px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Notlar</h1>
+    <button class="icon-btn" id="quickBtn" title="Hızlı not modu">⚡</button>
+    <button class="icon-btn" id="refreshBtn" title="Yenile">↻</button>
+    <button class="icon-btn" id="settingsBtn" title="Ayarlar">⚙</button>
+  </header>
+
+  <section class="composer" id="composer">
+    <input class="title" id="titleIn" placeholder="Başlık (isteğe bağlı)">
+    <textarea id="bodyIn" placeholder="Aklından ne geçiyor? #etiket ekleyebilirsin"></textarea>
+    <div class="bar">
+      <input type="datetime-local" id="dateIn" title="Tarih">
+      <button class="link-btn" id="detailsBtn">+ başlık / tarih</button>
+      <span class="sp"></span>
+      <span class="hint" id="kbdHint">Ctrl+Enter</span>
+      <button class="btn ghost" id="cancelEditBtn" style="display:none">Vazgeç</button>
+      <button class="btn" id="saveBtn">Kaydet</button>
+    </div>
+  </section>
+
+  <section class="heat" id="heat">
+    <div class="heat-top" id="heatStats"></div>
+    <div class="heat-grid" id="heatGrid"></div>
+    <div class="legend">Az <i style="background:var(--h0)"></i><i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i><i style="background:var(--h4)"></i> Çok</div>
+  </section>
+
+  <input class="search" id="searchIn" placeholder="Notlarda ara…">
+  <div class="tags" id="tagBar"></div>
+  <div class="active-filter" id="activeFilter"><span id="activeFilterText"></span><button class="link-btn" id="clearFilterBtn">✕ temizle</button></div>
+  <div id="feed"></div>
+</div>
+
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h3>Ayarlar</h3>
+    <p>Bu bilgiler sadece bu tarayıcıda saklanır.</p>
+    <label>GitHub kullanıcı adı</label>
+    <input id="ownerIn" placeholder="snoop74" autocomplete="off">
+    <label>Notların durduğu (private) repo</label>
+    <input id="repoIn" placeholder="notlar-data" autocomplete="off">
+    <label>Branch</label>
+    <input id="branchIn" placeholder="main" autocomplete="off">
+    <label>Fine-grained token (yalnızca bu repo, Contents: Read and write)</label>
+    <input id="tokenIn" type="password" placeholder="github_pat_…" autocomplete="off">
+    <div class="row">
+      <button class="btn ghost" id="closeSettingsBtn">Kapat</button>
+      <button class="btn" id="saveSettingsBtn">Kaydet ve bağlan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+const NOTES_DIR = "notes";
+const CFG_KEY = "notes.cfg";
+const CACHE_KEY = "notes.cache";
+const API = "https://api.github.com";
+
+const $ = (id) => document.getElementById(id);
+let cfg = loadJSON(CFG_KEY) || {};
+let notes = (loadJSON(CACHE_KEY) || []).map(withTags); // [{file, sha, title, date, body, tags}]
+let editing = null;                        // note being edited, or null
+const filter = { tag: null, day: null };   // search text is read from the input
+
+/* ---------- helpers ---------- */
+function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+// Local ISO string with timezone offset, e.g. 2026-12-03T19:30:00+03:00
+function localISO(d) {
+  const off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-", a = Math.abs(off);
+  return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+         `${sign}${pad(Math.floor(a/60))}:${pad(a%60)}`;
+}
+const toInputValue = (d) => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fileNameFor = (d) => `${dayKey(d)}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.md`;
+
+// UTF-8 safe base64 (Turkish characters etc.)
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ""; bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin);
+}
+
+// Inline #tags, Obsidian style. Code blocks/spans and markdown headings ("# x") are ignored.
+function extractTags(text) {
+  const clean = text.replace(/```[\s\S]*?```/g, " ").replace(/`[^`]*`/g, " ");
+  const out = new Set();
+  for (const m of clean.matchAll(/(^|[\s(])#([\p{L}\p{N}_\-\/]*\p{L}[\p{L}\p{N}_\-\/]*)/gu)) {
+    out.add(m[2].toLocaleLowerCase("tr"));
+  }
+  return [...out];
+}
+function withTags(n) { return { ...n, tags: extractTags(n.title + " " + n.body) }; }
+
+function escapeYaml(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+
+function serialize(note) {
+  const fm = ["---"];
+  if (note.title) fm.push(`title: ${escapeYaml(note.title)}`);
+  fm.push(`date: ${note.date}`, "---", "");
+  return fm.join("\n") + note.body.trim() + "\n";
+}
+
+function parse(file, sha, text) {
+  let title = "", date = "", body = text || "";
+  const m = body.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (m) {
+    body = body.slice(m[0].length);
+    for (const line of m[1].split(/\r?\n/)) {
+      const kv = line.match(/^(\w+):\s*(.*)$/);
+      if (!kv) continue;
+      let v = kv[2].trim();
+      if (v.startsWith('"') && v.endsWith('"')) { try { v = JSON.parse(v); } catch { v = v.slice(1, -1); } }
+      if (kv[1] === "title") title = v;
+      if (kv[1] === "date") date = v;
+    }
+  }
+  if (!date) { // fall back to file name
+    const f = file.match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})/);
+    date = f ? localISO(new Date(+f[1], f[2]-1, +f[3], +f[4], +f[5], +f[6])) : localISO(new Date(0));
+  }
+  return withTags({ file, sha, title, date, body: body.trim() });
+}
+
+/* ---------- GitHub API ---------- */
+const configured = () => cfg.owner && cfg.repo && cfg.token;
+
+async function gh(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(opts.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+  return data;
+}
+
+// One GraphQL call returns every note with its content.
+async function fetchAll() {
+  const query = `query($owner:String!,$name:String!,$expr:String!){
+    repository(owner:$owner,name:$name){ object(expression:$expr){
+      ... on Tree { entries { name oid object { ... on Blob { text } } } } } } }`;
+  const data = await gh("/graphql", {
+    method: "POST",
+    body: JSON.stringify({ query, variables: { owner: cfg.owner, name: cfg.repo, expr: `${cfg.branch || "main"}:${NOTES_DIR}` } }),
+  });
+  if (data.errors) throw new Error(data.errors[0].message);
+  if (!data.data.repository) throw new Error("Repo bulunamadı");
+  const tree = data.data.repository.object;
+  if (!tree) return []; // notes folder does not exist yet
+  return tree.entries
+    .filter((e) => e.name.endsWith(".md") && e.object)
+    .map((e) => parse(e.name, e.oid, e.object.text));
+}
+
+async function putNote(note, isNew) {
+  const body = {
+    message: `${isNew ? "Add" : "Update"} note ${note.file}`,
+    content: b64encode(serialize(note)),
+    branch: cfg.branch || "main",
+  };
+  if (!isNew) body.sha = note.sha;
+  const res = await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/${NOTES_DIR}/${note.file}`, { method: "PUT", body: JSON.stringify(body) });
+  note.sha = res.content.sha;
+  return note;
+}
+
+async function deleteNote(note) {
+  await gh(`/repos/${cfg.owner}/${cfg.repo}/contents/${NOTES_DIR}/${note.file}`, {
+    method: "DELETE",
+    body: JSON.stringify({ message: `Delete note ${note.file}`, sha: note.sha, branch: cfg.branch || "main" }),
+  });
+}
+
+/* ---------- heatmap ---------- */
+const shortDayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", weekday: "short" });
+
+function countsByDay() {
+  const m = new Map();
+  for (const n of notes) { const k = dayKey(new Date(n.date)); m.set(k, (m.get(k) || 0) + 1); }
+  return m;
+}
+
+function renderHeat() {
+  const counts = countsByDay();
+  const grid = $("heatGrid");
+  const width = grid.clientWidth || 600;
+  const weeks = Math.max(13, Math.min(53, Math.floor((width + 3) / 14)));
+
+  // Grid starts on the Monday of the first visible week and ends today.
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const mondayIdx = (today.getDay() + 6) % 7;
+  const start = new Date(today); start.setDate(today.getDate() - mondayIdx - (weeks - 1) * 7);
+
+  const frag = document.createDocumentFragment();
+  const todayKey = dayKey(today);
+  for (let d = new Date(start), i = 0; i < weeks * 7; i++, d.setDate(d.getDate() + 1)) {
+    const cell = document.createElement("i");
+    if (d > today) { cell.className = "f"; frag.appendChild(cell); continue; }
+    const k = dayKey(d), c = counts.get(k) || 0;
+    cell.dataset.l = c === 0 ? 0 : c === 1 ? 1 : c === 2 ? 2 : c <= 4 ? 3 : 4;
+    cell.dataset.day = k;
+    cell.title = `${shortDayFmt.format(d)}: ${c ? c + " not" : "not yok"}`;
+    if (k === todayKey) cell.classList.add("today");
+    if (k === filter.day) cell.classList.add("sel");
+    frag.appendChild(cell);
+  }
+  grid.innerHTML = ""; grid.appendChild(frag);
+
+  // Streak: consecutive days with notes, ending today (or yesterday if nothing yet today).
+  let streak = 0; const d = new Date(today);
+  if (!counts.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (counts.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+  const monthPrefix = todayKey.slice(0, 7);
+  const thisMonth = notes.filter((n) => dayKey(new Date(n.date)).startsWith(monthPrefix)).length;
+
+  $("heatStats").innerHTML = "";
+  [[streak + " gün", "seri 🔥"], [thisMonth, "bu ay"], [notes.length, "toplam not"]].forEach(([v, l]) => {
+    const s = document.createElement("span");
+    s.innerHTML = "<b></b> "; s.firstChild.textContent = v; s.append(l);
+    $("heatStats").appendChild(s);
+  });
+}
+
+$("heatGrid").onclick = (e) => {
+  const k = e.target.dataset && e.target.dataset.day;
+  if (!k) return;
+  filter.day = filter.day === k ? null : k;
+  renderAll();
+};
+
+/* ---------- feed ---------- */
+const monthFmt = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric" });
+const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", weekday: "short", hour: "2-digit", minute: "2-digit" });
+const longDayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+
+function sortNotes() { notes.sort((a, b) => new Date(b.date) - new Date(a.date)); }
+
+function chip(tag, count) {
+  const b = document.createElement("button");
+  b.className = "chip" + (filter.tag === tag ? " on" : "");
+  b.textContent = "#" + tag;
+  if (count != null) { const s = document.createElement("small"); s.textContent = count; b.appendChild(s); }
+  b.onclick = () => { filter.tag = filter.tag === tag ? null : tag; renderAll(); };
+  return b;
+}
+
+function renderTagBar() {
+  const counts = new Map();
+  notes.forEach((n) => n.tags.forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+  const bar = $("tagBar"); bar.innerHTML = "";
+  [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"))
+    .forEach(([t, c]) => bar.appendChild(chip(t, c)));
+}
+
+function renderActiveFilter() {
+  const parts = [];
+  if (filter.day) { const [y, m, d] = filter.day.split("-"); parts.push(longDayFmt.format(new Date(y, m - 1, d))); }
+  if (filter.tag) parts.push("#" + filter.tag);
+  $("activeFilter").classList.toggle("show", parts.length > 0);
+  $("activeFilterText").textContent = parts.length ? "Filtre: " + parts.join(" · ") : "";
+}
+
+function render(statusMsg, isErr) {
+  const feed = $("feed");
+  feed.innerHTML = "";
+  if (statusMsg) {
+    const s = document.createElement("div");
+    s.className = "status" + (isErr ? " err" : "");
+    s.textContent = statusMsg;
+    feed.appendChild(s);
+  }
+  const q = $("searchIn").value.trim().toLocaleLowerCase("tr");
+  const list = notes.filter((n) =>
+    (!q || (n.title + " " + n.body).toLocaleLowerCase("tr").includes(q)) &&
+    (!filter.tag || n.tags.includes(filter.tag)) &&
+    (!filter.day || dayKey(new Date(n.date)) === filter.day));
+
+  if (!list.length && !statusMsg) {
+    const filtered = q || filter.tag || filter.day;
+    feed.innerHTML = `<div class="status">${filtered ? "Eşleşen not yok." : "Henüz not yok. İlk notunu yaz ✍️"}</div>`;
+    return;
+  }
+  let lastMonth = "";
+  for (const n of list) {
+    const d = new Date(n.date);
+    const month = monthFmt.format(d);
+    if (month !== lastMonth) {
+      const h = document.createElement("div");
+      h.className = "month"; h.textContent = month;
+      feed.appendChild(h); lastMonth = month;
+    }
+    const art = document.createElement("article");
+    art.innerHTML = `
+      <div class="meta"><span></span><span class="sp"></span>
+        <button data-act="edit">Düzenle</button><button data-act="del">Sil</button></div>
+      ${n.title ? "<h2></h2>" : ""}
+      <div class="body"></div>
+      ${n.tags.length ? '<div class="tags"></div>' : ""}`;
+    art.querySelector(".meta span").textContent = dateFmt.format(d);
+    if (n.title) art.querySelector("h2").textContent = n.title;
+    art.querySelector(".body").innerHTML = DOMPurify.sanitize(marked.parse(n.body, { breaks: true }));
+    if (n.tags.length) n.tags.forEach((t) => art.querySelector(".tags").appendChild(chip(t)));
+    art.querySelector('[data-act="edit"]').onclick = () => startEdit(n);
+    art.querySelector('[data-act="del"]').onclick = () => removeNote(n);
+    feed.appendChild(art);
+  }
+}
+
+function renderAll(statusMsg, isErr) {
+  renderHeat(); renderTagBar(); renderActiveFilter(); render(statusMsg, isErr);
+}
+
+/* ---------- actions ---------- */
+async function refresh() {
+  if (!configured()) { renderAll("Başlamak için ⚙ Ayarlar'dan GitHub bilgilerini gir."); return; }
+  renderAll(notes.length ? "" : "Yükleniyor…");
+  try {
+    notes = await fetchAll();
+    sortNotes(); saveJSON(CACHE_KEY, notes); renderAll();
+  } catch (e) {
+    renderAll("Notlar alınamadı: " + e.message + (notes.length ? " (önbellekteki notlar gösteriliyor)" : ""), true);
+  }
+}
+
+function resetComposer() {
+  editing = null;
+  $("titleIn").value = ""; $("bodyIn").value = "";
+  $("dateIn").value = toInputValue(new Date());
+  $("saveBtn").textContent = "Kaydet";
+  $("cancelEditBtn").style.display = "none";
+  document.body.classList.remove("show-details");
+}
+
+function startEdit(n) {
+  editing = n;
+  $("titleIn").value = n.title; $("bodyIn").value = n.body;
+  $("dateIn").value = toInputValue(new Date(n.date));
+  $("saveBtn").textContent = "Güncelle";
+  $("cancelEditBtn").style.display = "";
+  document.body.classList.add("show-details");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  $("bodyIn").focus();
+}
+
+async function save() {
+  if (!configured()) { openSettings(); return; }
+  const body = $("bodyIn").value.trim(), title = $("titleIn").value.trim();
+  if (!body && !title) { $("bodyIn").focus(); return; }
+  // In quick mode the date field is hidden, so always use "now" unless details are open.
+  const useInput = $("dateIn").value && (!isQuick() || document.body.classList.contains("show-details"));
+  const picked = useInput ? new Date($("dateIn").value) : new Date();
+  if (!editing) picked.setSeconds(new Date().getSeconds()); // keep file names unique
+  const date = localISO(picked);
+
+  $("saveBtn").disabled = true;
+  try {
+    if (editing) {
+      const updated = withTags({ ...editing, title, body, date });
+      await putNote(updated, false);
+      notes = notes.map((x) => (x.file === editing.file ? updated : x));
+      toast("Güncellendi");
+    } else {
+      let file = fileNameFor(picked);
+      while (notes.some((x) => x.file === file)) file = file.replace(/\.md$/, "-1.md");
+      const note = withTags({ file, sha: null, title, body, date });
+      await putNote(note, true);
+      notes.push(note);
+      toast("Kaydedildi ✓");
+    }
+    sortNotes(); saveJSON(CACHE_KEY, notes);
+    resetComposer(); renderAll();
+    if (isQuick()) $("bodyIn").focus();
+  } catch (e) {
+    toast("Kaydedilemedi: " + e.message);
+  } finally {
+    $("saveBtn").disabled = false;
+  }
+}
+
+async function removeNote(n) {
+  if (!confirm("Bu not silinsin mi? (Git geçmişinden geri alınabilir.)")) return;
+  try {
+    await deleteNote(n);
+    notes = notes.filter((x) => x.file !== n.file);
+    saveJSON(CACHE_KEY, notes);
+    if (editing && editing.file === n.file) resetComposer();
+    renderAll(); toast("Silindi");
+  } catch (e) { toast("Silinemedi: " + e.message); }
+}
+
+/* ---------- quick mode ---------- */
+// Enabled by ?quick in the URL (the home-screen icon opens it this way) or the ⚡ button.
+const isQuick = () => document.body.classList.contains("quick");
+function setQuick(on) {
+  document.body.classList.toggle("quick", on);
+  $("quickBtn").classList.toggle("on", on);
+  const url = new URL(location.href);
+  on ? url.searchParams.set("quick", "") : url.searchParams.delete("quick");
+  history.replaceState(null, "", url.toString().replace("quick=", "quick"));
+  if (on) $("bodyIn").focus();
+}
+$("quickBtn").onclick = () => setQuick(!isQuick());
+$("detailsBtn").onclick = () => document.body.classList.toggle("show-details");
+
+/* ---------- settings ---------- */
+function openSettings() {
+  $("ownerIn").value = cfg.owner || ""; $("repoIn").value = cfg.repo || "";
+  $("branchIn").value = cfg.branch || "main"; $("tokenIn").value = cfg.token || "";
+  $("settingsModal").classList.add("open");
+}
+function closeSettings() { $("settingsModal").classList.remove("open"); }
+
+$("saveSettingsBtn").onclick = async () => {
+  const next = {
+    owner: $("ownerIn").value.trim(), repo: $("repoIn").value.trim(),
+    branch: $("branchIn").value.trim() || "main", token: $("tokenIn").value.trim(),
+  };
+  const changedRepo = next.owner !== cfg.owner || next.repo !== cfg.repo;
+  cfg = next; saveJSON(CFG_KEY, cfg);
+  if (changedRepo) { notes = []; saveJSON(CACHE_KEY, notes); }
+  closeSettings(); await refresh();
+};
+$("closeSettingsBtn").onclick = closeSettings;
+$("settingsModal").onclick = (e) => { if (e.target.id === "settingsModal") closeSettings(); };
+
+/* ---------- wiring ---------- */
+$("saveBtn").onclick = save;
+$("cancelEditBtn").onclick = resetComposer;
+$("refreshBtn").onclick = refresh;
+$("settingsBtn").onclick = openSettings;
+$("searchIn").oninput = () => render();
+$("clearFilterBtn").onclick = () => { filter.tag = null; filter.day = null; renderAll(); };
+$("composer").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+});
+if (matchMedia("(pointer: coarse)").matches) $("kbdHint").style.display = "none";
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(renderHeat, 150); });
+
+resetComposer();
+if (new URLSearchParams(location.search).has("quick")) setQuick(true);
+sortNotes();
+renderAll();
+refresh();
+</script>
+</body>
+</html>
